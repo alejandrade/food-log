@@ -1,0 +1,10 @@
+{
+  "contract": "0.2.110",
+  "capabilities": {
+    "db": {
+      "rules": [
+        { "path": "", "read": "admin", "write": "admin" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,174 @@
+# Food log
+
+A phone-first food diary that runs as a **Claude artifact** (a page published in
+someone's own Claude account) with its own private database. Claude is the main way
+food goes in: you tell or show Claude what you ate, and Claude writes it to the log.
+The page also has forms to add or edit things by hand.
+
+What it shows:
+
+- **Day:** calories eaten against a daily budget in a ring, protein, carbs and fat
+  (with their share of calories), meals grouped as breakfast, lunch, dinner and snacks,
+  a week strip to move between days, and micronutrients for the day.
+- **Trends:** 7, 30 or 90 days of calories or a macro, weekly totals against budget,
+  micronutrient averages, and a weight chart with a smoothed trend line.
+- **Prep:** meal prep batches split into equal portions that count down as you log them.
+- **Me:** the profile behind the budget, daily supplements, and weigh-ins.
+
+Nothing personal is in this repository. Each copy starts with an empty database that
+belongs only to the person who publishes it.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | The whole page: HTML, CSS and JavaScript in one file. |
+| `capabilities.json` | The artifact declaration the page needs: a `db` capability whose only rule makes all data readable and writable by the owner (admin) alone. |
+| `README.md` | This file, written so a Claude can set up a copy. |
+
+---
+
+## For Claude: publish a copy for the person asking
+
+The person who asked you is the owner. Do it in their account; do not copy anyone
+else's data, and do not share the result with anyone unless they ask.
+
+1. **Get the files.** Fetch `index.html` and `capabilities.json` from this repository
+   (raw files from the default branch). Use them as they are.
+2. **Read your artifact guide.** Call the claude-artifacts `guide` tool (topic `pages`)
+   before publishing, as your tools require.
+3. **Publish `index.html` as a new artifact** titled `Food log` with the
+   claude-artifacts publish tool (omit `slug` so it creates a new one; it starts
+   private to the owner).
+4. **Declare the database.** Call `read_declaration` on the new artifact for its
+   version, then `declare_capabilities` with `base_version` set to that version and
+   `capabilities` set to the `capabilities` object from `capabilities.json`:
+   `{"db":{"rules":[{"path":"","read":"admin","write":"admin"}]}}`.
+   Keep these rules: they make every record private to the owner.
+5. **Check it is empty.** `db_list` on `entries`, `batches`, `weights` and `profile`
+   should return nothing. Do not add sample rows. If you test a write, delete it.
+6. **Set up the profile with the owner.** Ask them for sex (used only by the formula),
+   birth year, height, activity level, goal (maintain, lose or gain) and weekly rate,
+   and their current weight. Write `profile/me` and one `weights` doc (schema below),
+   or let them fill the Profile and Log weight forms on the Me tab.
+7. **Give them the link** and tell them they can now tell you what they eat, send
+   photos of food or labels, and you will log it.
+
+### Logging food for the owner (ongoing)
+
+When they tell you what they ate, estimate calories, protein, carbs and fat (and
+micronutrients where you can), then write one doc to `entries` with `db_write`.
+Use their local date and time. Write every micronutrient key you can estimate,
+including zeros, so the day can be judged complete. For a meal prep batch, set
+`batch` and `portions` and multiply the batch's per-portion numbers by portions.
+
+---
+
+## Data schema
+
+All collections hold one document per item. Ids are free-form strings
+(the page uses a letter prefix plus a random suffix, like `e…`, `b…`, `w…`).
+
+### `entries/<id>` (food eaten)
+
+| Field | Type | Notes |
+|---|---|---|
+| `day` | `"YYYY-MM-DD"` | Required. Owner's local date. |
+| `time` | `"HH:MM"` 24h | Optional. |
+| `meal` | `breakfast` \| `lunch` \| `dinner` \| `snack` | Optional. If missing it is inferred from time: before 10:30 breakfast, before 15:00 lunch, 17:00 to 22:00 dinner, otherwise snack; no time means snack. |
+| `food` | string | What was eaten. |
+| `calories` | integer | |
+| `protein`, `carbs`, `fat` | number, grams | One decimal. |
+| `note` | string | Optional (portion, brand, grams). |
+| `batch` | string | Optional `batches` doc id. |
+| `portions` | number | Portions of that batch eaten; defaults to 1 when `batch` is set. |
+| `micros` | object | Optional. Keys below. A missing key means unknown; 0 means known zero. |
+
+Entries keep their own numbers, so editing a batch later doesn't change past entries.
+
+### `batches/<id>` (meal prep)
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | |
+| `day` | `"YYYY-MM-DD"` | Date made. |
+| `portions` | integer | Equal portions the batch makes. |
+| `ingredients` | array of `{name, grams, calories, protein, carbs, fat, micros?}` | Amounts for the whole ingredient. |
+| `calories`, `protein`, `carbs`, `fat` | numbers | Batch totals. When `ingredients` is non-empty, the page uses the sum of ingredients. |
+| `micros` | object | Optional, whole batch, only used when there are no ingredients. |
+| `note` | string | Optional. |
+| `done` | boolean | Optional; true moves it to Finished. |
+
+Per portion = totals ÷ portions. Portions left = `portions` − sum of `portions` of
+entries with this `batch` (not stored). A batch micronutrient counts per portion only
+if every ingredient has that key.
+
+### `profile/me`
+
+| Field | Type | Notes |
+|---|---|---|
+| `units` | `imperial` \| `metric` | Display only; weight is always stored in kg, height in cm. |
+| `sex` | `male` \| `female` | For the formula and nutrient targets. |
+| `birthYear` | integer | Age = current year − birthYear. |
+| `heightCm` | number | |
+| `activity` | `sedentary` \| `light` \| `moderate` \| `active` \| `very` | |
+| `goal` | `maintain` \| `lose` \| `gain` | |
+| `weeklyRateLb` | `0.25` \| `0.5` \| `0.75` \| `1` | Ignored for maintain. |
+| `supplements` | array | Optional daily supplements, see below. |
+
+`supplements` items: `{name, since: "YYYY-MM-DD", until?: "YYYY-MM-DD", calories?, protein?, carbs?, fat?, micros}`.
+The page adds each one to every day from `since` (to `until`) up to today: micros
+always, calories and macros only on days with food logged. Write zeros for keys the
+supplement doesn't contain. To stop one, set `until`; to change a dose, end the old
+one and add a new one. The profile form keeps the stored array when it saves.
+
+### `weights/<id>`
+
+`{day: "YYYY-MM-DD", kg: number}`. The latest by `day` is used for the budget.
+
+---
+
+## How the daily budget is worked out
+
+1. Resting rate, Mifflin-St Jeor:
+   `10 × kg + 6.25 × cm − 5 × age + 5` (male) or `− 161` (female).
+2. Times activity: sedentary 1.2, light 1.375, moderate 1.55, active 1.725, very 1.9.
+3. Goal: minus (lose) or plus (gain) `500 × weeklyRateLb` calories.
+4. Floor: never below 1,500 (male) or 1,200 (female).
+
+No budget shows until sex, birth year, height, activity and one weigh-in exist.
+
+## Micronutrient targets
+
+Daily amounts from the NIH RDA/AI tables, chosen by profile sex and age
+(men's 31 to 50 values are used until sex and birth year are set).
+
+| Key | Unit | Men | Women |
+|---|---|---|---|
+| `fiber` | g | 38 (30 over 50) | 25 (21 over 50) |
+| `sugar` | g | amount only, no target | |
+| `sodium` | mg | upper limit 2,300 | upper limit 2,300 |
+| `potassium` | mg | 3,400 | 2,600 |
+| `calcium` | mg | 1,000 (1,200 over 70) | 1,000 (1,200 over 50) |
+| `iron` | mg | 8 | 18 (8 over 50) |
+| `magnesium` | mg | 420 (400 to 30) | 320 (310 to 30) |
+| `zinc` | mg | 11 | 8 |
+| `vitaminA` | mcg RAE | 900 | 700 |
+| `vitaminC` | mg | 90 | 75 |
+| `vitaminD` | mcg | 15 (20 over 70) | 15 (20 over 70) |
+| `vitaminE` | mg alpha-tocopherol | 15 | 15 |
+| `vitaminK` | mcg | 120 | 90 |
+| `vitaminB12` | mcg | 2.4 | 2.4 |
+| `folate` | mcg DFE | 400 | 400 |
+| `choline` | mg | 550 | 425 |
+| `omega3` | g total n-3 | 1.6 | 1.1 |
+
+A nutrient is marked **Low** when under 70% of target, but only when every entry that
+day has that key; otherwise it shows "partial data". Sodium over 2,300 mg is marked
+"Above limit". Trend averages use only days where every entry has the key.
+
+---
+
+## One line to paste into Claude
+
+> Build me my own copy of the food log from https://github.com/alejandrade/food-log, following its README, with an empty database that only I can see.
