@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Food log</title>
-<meta name="food-log-version" content="1.1.0">
+<meta name="food-log-version" content="1.3.0">
 <meta name="claude:search" content="A phone-first food diary that opens on one day: calories eaten against a daily budget in a ring, protein, carbs and fat, and meals grouped as breakfast, lunch, dinner and snacks, with a week strip to move between days. Other tabs show calorie and macro trends with weekly totals and a weight trend line, meal prep batches split into portions that count down, a profile that estimates the budget, and micronutrients such as fiber, sodium and vitamins against daily targets, with low ones marked. Also called a calorie counter, macro tracker or food journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -148,10 +148,31 @@ nav.tabs .plus{justify-self:center;width:52px;height:52px;border-radius:50%;padd
 /* sheets */
 .sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:9}
 .sheet[hidden]{display:none}
+[hidden]{display:none!important}
 .photo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 12px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;font-weight:600}
 .photo svg{width:20px;height:20px}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
 .thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.chat{background:var(--card);color:var(--ink);width:100%;max-width:560px;height:92vh;border-radius:20px 20px 0 0;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+@media(min-width:600px){.chat{border-radius:20px;height:86vh}}
+.chat header{display:flex;align-items:center;gap:8px;padding:12px 12px 8px 16px;border-bottom:1px solid var(--line)}
+.chat header h2{flex:1;margin:0;font-size:17px}
+.msgs{overflow:auto;padding:12px 12px 4px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:86%;padding:9px 12px;border-radius:16px;font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:6px}
+.msg.cl{align-self:flex-start;background:var(--soft);border-bottom-left-radius:6px}
+.msg.cl.wait{color:var(--mute)}
+.msg img{display:block;max-width:180px;max-height:180px;border-radius:10px;margin:2px 0 6px}
+.logged{display:grid;gap:6px;margin-top:8px;white-space:normal}
+.logged button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;background:var(--card);font-size:14px;min-height:40px;padding:6px 10px}
+.logged button small{color:var(--mute);white-space:nowrap}
+.daytot{margin-top:8px;font-size:13px;color:var(--mute);white-space:normal}
+.compose{border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:grid;gap:6px}
+.compose .row2{display:flex;gap:6px;align-items:flex-end}
+.compose textarea{flex:1;font:inherit;font-size:16px;min-height:44px;max-height:120px;resize:none;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.compose .att{width:44px;padding:0;display:grid;place-items:center;flex:none}
+.compose .att svg{width:22px;height:22px}
+.compose .thumbs img{width:56px;height:56px}
 .hint{margin:0;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:14px}
 form{background:var(--card);color:var(--ink);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px;max-height:92vh;overflow:auto}
 @media(min-width:600px){.sheet{align-items:center}form{border-radius:20px}}
@@ -196,7 +217,7 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border
     <div class="split" id="split" aria-hidden="true"></div>
     <div class="macros" id="macros"></div>
   </div>
-  <button type="button" class="photo" id="photoBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Log from a photo</button>
+  <button type="button" class="photo" id="photoBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Log with Claude: photo or text</button>
   <div id="prepChips"></div>
   <div id="meals"></div>
   <div id="microDay"></div>
@@ -299,21 +320,19 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border
 </div>
 
 <div class="sheet" id="csheet" hidden>
-  <form id="cform" novalidate>
-    <h2>Log from a photo</h2>
-    <p class="mut small" style="margin:0">Take or pick up to 4 photos: the plate, the label, the scale. Claude estimates the entry, and you check it before it saves.</p>
-    <label>Photos<input id="cFiles" type="file" accept="image/*" multiple></label>
-    <div class="thumbs" id="cThumbs"></div>
-    <label>What is it? (optional)<input id="cText" autocomplete="off" placeholder="2 eggs and a slice of cheese"></label>
-    <label>Meal<select id="cMeal"><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snacks</option></select></label>
-    <p class="mut small" id="cStat" style="margin:0" aria-live="polite"></p>
-    <p class="err" id="cerr"></p>
-    <div class="btns">
-      <span class="sp"></span>
-      <button type="button" id="cCancel">Cancel</button>
-      <button type="submit" class="pri" id="cGo">Estimate</button>
-    </div>
-  </form>
+  <div class="chat" role="dialog" aria-label="Log with Claude">
+    <header><h2 id="chTitle">Log with Claude</h2><button type="button" class="sm" id="cCancel">Done</button></header>
+    <div class="msgs" id="cMsgs" aria-live="polite"></div>
+    <form class="compose" id="cform" novalidate>
+      <div class="thumbs" id="cThumbs"></div>
+      <p class="err" id="cerr" style="margin:0"></p>
+      <div class="row2">
+        <span id="cAttL" style="display:contents"><input id="cFiles" type="file" accept="image/*" multiple hidden><button type="button" class="att" id="cAtt" aria-label="Add photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></span>
+        <textarea id="cText" rows="1" placeholder="2 eggs and a slice of cheese" aria-label="What did you eat?"></textarea>
+        <button type="submit" class="pri" id="cGo">Send</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <div class="sheet" id="bsheet" hidden>
@@ -728,13 +747,13 @@ async function save(ev){
   const bid=$('fBatch').value;
   if(bid){const p=num($('fPort').value);if(!p){er.textContent='Add how many portions you ate.';return}data.batch=bid;data.portions=r1(p)}
   $('fSave').disabled=true;
-  try{await db.collection('entries').doc(editing||newId('e')).set(data);cur=day;closeSheet();render()}
+  try{const id=editing||newId('e');await db.collection('entries').doc(id).set(data);localPut(id,data);cur=day;closeSheet();render()}
   catch(err){er.textContent=err&&err.code==='quota_exceeded'?'The log is full. Delete some old entries first.':'That didn’t save. Try again in a moment.'}
   finally{$('fSave').disabled=false}
 }
 async function del(){
   if(!delArm){delArm=true;$('fDel').textContent='Tap again to delete';return}
-  try{await db.collection('entries').doc(editing).delete();closeSheet()}
+  try{await db.collection('entries').doc(editing).delete();localDel(editing);closeSheet();render()}
   catch(err){$('ferr').textContent='That didn’t delete. Try again in a moment.'}
 }
 
@@ -868,10 +887,12 @@ $('nextD').onclick=()=>go(ymd(addD(pday(cur),1)));
 $('dPick').onchange=e=>{if(DAY.test(e.target.value))go(e.target.value)};
 $('strip').onclick=e=>{const b=e.target.closest('[data-k]');if(b)go(b.dataset.k)};
 $('chart').onclick=e=>{const c=e.target.closest('[data-k]');if(c){cur=c.dataset.k;render();location.hash='day'}};
-$('fab').onclick=()=>openSheet(null);
+$('fab').onclick=()=>addVia({});
+// all adding goes through the Claude chat; the manual form is only a fallback when Claude can't be reached
+function addVia(opt){if(sample)openChat(opt);else openSheet(null,opt)}
 
-/* ---------- log from a photo (asks Claude through the sample capability) ---------- */
-let sample=null,cImgs=[],cAbort=null,cMax=4;
+/* ---------- log with Claude: a chat that writes entries (sample capability) ---------- */
+let sample=null,cImgs=[],cAbort=null,cMax=4,chat=[],chatDay='',chatMade=[],cBusy=false,cMeal='';
 function shrink(file){return new Promise(res=>{
   const url=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,1568/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
@@ -879,72 +900,152 @@ function shrink(file){return new Promise(res=>{
     URL.revokeObjectURL(url);c.toBlob(b=>res(b||file),'image/jpeg',0.85)};
   im.onerror=()=>{URL.revokeObjectURL(url);res(null)};im.src=url;
 })}
-function openPhoto(){
-  cImgs=[];$('cFiles').value='';$('cThumbs').textContent='';$('cText').value='';$('cerr').textContent='';$('cStat').textContent='';
-  const now=new Date();$('cMeal').value=mealByTime(pad(now.getHours())+':'+pad(now.getMinutes()));
-  $('cGo').disabled=false;$('csheet').hidden=false;
+const nowHM=()=>{const n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes())};
+const TM=/^([01]\d|2[0-3]):[0-5]\d$/;
+function addMsg(who,text,extra){
+  const d=document.createElement('div');d.className='msg '+who;
+  if(extra&&extra.imgs)for(const b of extra.imgs){const i=document.createElement('img');i.alt='Photo you sent';i.src=URL.createObjectURL(b);d.appendChild(i)}
+  if(text){const t=document.createElement('div');t.textContent=text;d.appendChild(t)}
+  $('cMsgs').appendChild(d);$('cMsgs').scrollTop=$('cMsgs').scrollHeight;return d;
 }
-function closePhoto(){if(cAbort)cAbort.abort();cAbort=null;$('csheet').hidden=true}
+function dayLine(){
+  const t=dayTotals().get(chatDay)||Z,B=budget(),hasB=!B.miss&&loadedP&&loadedW;
+  let s=(chatDay===ymd(new Date())?'Today':dShort(pday(chatDay)))+': '+fmt(t.calories)+' cal';
+  if(hasB){const l=B.value-t.calories;s+=' of '+fmt(B.value)+', '+fmt(Math.abs(l))+(l<0?' over':' left')}
+  return s+' · P '+g(t.protein)+' g · C '+g(t.carbs)+' g · F '+g(t.fat)+' g';
+}
+function openChat(opt={}){
+  if(chatDay!==cur){chat=[];chatMade=[];$('cMsgs').textContent='';chatDay=cur}
+  cMeal=MEALS.some(m=>m[0]===opt.meal)?opt.meal:'';
+  $('chTitle').textContent=cMeal?'Add to '+MEALS.find(m=>m[0]===cMeal)[1].toLowerCase():'Log with Claude';
+  if(opt.batch){const b=batches.find(x=>x.id===opt.batch);if(b&&!$('cText').value.trim())$('cText').value='1 portion of '+b.name}
+  if(!chat.length&&!$('cMsgs').children.length)addMsg('cl','Tell me or show me what you ate: a plate, a label, a scale reading, or just text. I’ll log it to '+(cur===ymd(new Date())?'today':dLong(pday(cur)))+'.');
+  $('cerr').textContent='';$('csheet').hidden=false;setTimeout(()=>$('cText').focus(),30);
+}
+function closeChat(){if(cAbort)cAbort.abort();$('csheet').hidden=true;render()}
+// keep the dashboard current without waiting for the database to echo the write back
+function localPut(id,d){const e=cleanE({id,exists:true,data:()=>d});if(!e)return;const i=entries.findIndex(x=>x.id===id);if(i<0)entries.push(e);else entries[i]=e}
+function localDel(id){entries=entries.filter(x=>x.id!==id)}
+function clearImgs(){cImgs=[];$('cFiles').value='';$('cThumbs').textContent=''}
+$('cAtt').onclick=()=>$('cFiles').click();
 $('cFiles').onchange=async e=>{
-  $('cerr').textContent='';const fs=[...e.target.files].slice(0,cMax);
-  if(e.target.files.length>cMax)$('cerr').textContent='Only the first '+cMax+' photos are used.';
-  $('cStat').textContent='Preparing photos…';
-  cImgs=(await Promise.all(fs.map(shrink))).filter(Boolean);$('cStat').textContent='';
+  $('cerr').textContent='';const fs=[...e.target.files].slice(0,cMax-cImgs.length);
+  if(e.target.files.length+cImgs.length>cMax)$('cerr').textContent='Up to '+cMax+' photos at a time.';
+  const add=(await Promise.all(fs.map(shrink))).filter(Boolean);cImgs=cImgs.concat(add);$('cFiles').value='';
   $('cThumbs').textContent='';for(const b of cImgs){const i=document.createElement('img');i.alt='';i.src=URL.createObjectURL(b);$('cThumbs').appendChild(i)}
 };
-const PROMPT=(txt,day,time,meal)=>'You estimate nutrition for a food log from photos. The photos may show a plate of food, a nutrition facts label, a kitchen scale reading, or packaging. '+
-'Use every photo together: a label gives per-serving values, a scale gives the weight eaten, a plate shows the portion. Use the person\'s note to resolve what and how much. '+
-'Base calories, macros and micronutrients on USDA-style reference values for the foods and amounts you identify, scaled to the amount eaten.\n\n'+
-'Person\'s note: '+(txt?JSON.stringify(txt):'(none)')+'\nDate '+day+', time '+time+', meal '+meal+'.\n\n'+
-'Reply with JSON only, no prose, in exactly this shape:\n{"food": short description with amounts, like "Eggs, 2 large, scrambled", "calories": integer, "protein": grams, "carbs": grams, "fat": grams, '+
-'"micros": {'+NU.map(n=>'"'+n[0]+'": '+({vitaminA:'mcg RAE',folate:'mcg DFE',vitaminE:'mg alpha-tocopherol',omega3:'g total omega-3'}[n[0]]||n[2])).join(', ')+'}, "basis": one sentence saying what you saw and assumed (amounts, brand, cooking fat), "unsure": true or false}\n'+
-'Fill every micros key with your best estimate, using 0 where the food has none. Round grams to 1 decimal. If you cannot tell what the food is, set "food" to "" and explain in "basis".';
-async function estimate(ev){
-  ev.preventDefault();
+$('cText').oninput=e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,120)+'px'};
+$('cText').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('cform').requestSubmit?$('cform').requestSubmit():send(e)}};
+// foods logged before, newest first, one per name: reused so usual items log the same way
+function knownFoods(){
+  const seen=new Map();
+  for(const e of entries.slice().sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time))){
+    if(e.batch)continue;const k=e.food.toLowerCase();if(seen.has(k))continue;
+    const o={food:e.food,calories:e.calories,protein:e.protein,carbs:e.carbs,fat:e.fat};if(Object.keys(e.micros).length)o.micros=e.micros;seen.set(k,o);
+    if(seen.size>=40)break;
+  }
+  return[...seen.values()];
+}
+function chatPrompt(){
+  const de=entries.filter(e=>e.day===chatDay).sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(e=>({id:e.id,time:e.time,meal:e.meal,food:e.food,calories:e.calories,protein:e.protein,carbs:e.carbs,fat:e.fat,batch:e.batch||undefined,portions:e.batch?e.portions:undefined,madeInThisChat:chatMade.includes(e.id)||undefined}));
+  const bs=batches.filter(active).map(b=>({id:b.id,name:b.name,portionsLeft:leftOf(b),perPortion:{calories:Math.round(b.per.calories),protein:r1(b.per.protein),carbs:r1(b.per.carbs),fat:r1(b.per.fat),micros:b.perMicros}}));
+  const units=NU.map(n=>n[0]+' ('+({vitaminA:'mcg RAE',folate:'mcg DFE',vitaminE:'mg alpha-tocopherol',omega3:'g total omega-3'}[n[0]]||n[2])+')').join(', ');
+  const ctx={now:{date:ymd(new Date()),time:nowHM()},loggingDay:chatDay,mealForNewEntries:cMeal||undefined,dayEntries:de,knownFoods:knownFoods(),mealPrepBatches:bs};
+  return 'You are the logging assistant inside a person\'s food log app. They tell you, or show you in photos, what they ate. You log it right away with your best estimate, the way a friendly, brief nutrition-savvy assistant would in a chat.\n\n'+
+  'How to work:\n'+
+  '- Log every food they mention as its own entry, with calories, protein, carbs, fat (grams, 1 decimal) and every micronutrient key: '+units+'. Use 0 where the food has none. Base estimates on USDA-style reference values scaled to the amount eaten. A nutrition label or a scale reading in a photo beats a guess.\n'+
+  '- knownFoods are things this person logged before. When they mention one, reuse its numbers exactly (scale them if the amount differs) instead of estimating again.\n'+
+  '- If they ate a portion of a mealPrepBatch, add an entry with "batch" set to its id and "portions" to how many, and use perPortion numbers times portions.\n'+
+  '- If mealForNewEntries is set, use it as the meal of new entries unless they say otherwise.\n'+
+  '- Ask at most one short follow-up question, only when the answer would change the numbers noticeably (for example cooking oil, or a portion size you cannot see). Log your best estimate anyway, and when they answer, change that entry with "update" instead of adding a new one.\n'+
+  '- Use "update" or "remove" only for ids in dayEntries, and "remove" only for entries with madeInThisChat, when they say it was wrong or a duplicate.\n'+
+  '- If they ask a question about their day, answer from dayEntries without logging anything. If the message is not about food, reply briefly and log nothing.\n'+
+  '- Keep "reply" to one or two plain, friendly sentences saying what you logged and any assumption. No judgment about their choices. Do not state day totals: the app shows them.\n\n'+
+  'Data (JSON):\n'+JSON.stringify(ctx).replace(/</g,'\\u003c')+'\n\n'+
+  'Reply with only JSON in this shape:\n{"reply": string, "add": [{"food": "short name with amount, like Eggs, 2 large, scrambled", "calories": int, "protein": number, "carbs": number, "fat": number, "micros": {every key}, "time": "HH:MM" (default now), "meal": "breakfast"|"lunch"|"dinner"|"snack" (optional), "note": "what you assumed, short", "batch": id (optional), "portions": number (optional)}], "update": [{"id": string, plus only the fields to change}], "remove": [id], "question": string or ""}';
+}
+function entryData(x,base){
+  const d=base?{day:base.day,time:base.time,meal:base.meal,food:base.food,calories:base.calories,protein:base.protein,carbs:base.carbs,fat:base.fat}:{day:chatDay};
+  if(base){if(base.note)d.note=base.note;if(Object.keys(base.micros).length)d.micros={...base.micros};if(base.batch){d.batch=base.batch;d.portions=base.portions}}
+  if(x.food!=null&&String(x.food).trim())d.food=String(x.food).trim().slice(0,140);
+  for(const k of['protein','carbs','fat'])if(x[k]!=null&&isFinite(Number(x[k])))d[k]=r1(Math.max(0,Number(x[k])));
+  if(x.calories!=null&&isFinite(Number(x.calories)))d.calories=Math.round(Math.max(0,Number(x.calories)));
+  if(typeof x.time==='string'&&TM.test(x.time))d.time=x.time;else if(!d.time)d.time=nowHM();
+  if(MEALS.some(m=>m[0]===x.meal))d.meal=x.meal;else if(!d.meal)d.meal=mealByTime(d.time);
+  if(x.micros&&typeof x.micros==='object'){const m=cleanMicros(x.micros);if(Object.keys(m).length){d.micros={...(d.micros||{})};for(const k in m)d.micros[k]=Math.round(m[k]*100)/100}}
+  if(typeof x.note==='string'&&x.note.trim())d.note=('Logged with Claude. '+x.note.trim()).slice(0,300);else if(!base)d.note='Logged with Claude.';
+  if(typeof x.batch==='string'&&batches.some(b=>b.id===x.batch)){d.batch=x.batch;d.portions=r1(num(x.portions)||1)}
+  if(!d.food||d.calories==null)return null;
+  for(const k of['protein','carbs','fat'])if(d[k]==null)d[k]=0;
+  return d;
+}
+async function send(ev){
+  if(ev&&ev.preventDefault)ev.preventDefault();
+  if(cBusy)return;
   const er=$('cerr');er.textContent='';
-  const txt=$('cText').value.trim();
-  if(!cImgs.length&&!txt){er.textContent='Add a photo or say what it is.';return}
+  const txt=$('cText').value.trim(),imgs=cImgs.slice();
+  if(!txt&&!imgs.length)return;
+  if(!db){er.textContent='The log can’t be reached right now.';return}
   if(!sample){er.textContent='Claude can’t be reached from this page right now.';return}
-  const now=new Date(),time=pad(now.getHours())+':'+pad(now.getMinutes()),meal=$('cMeal').value,day=cur;
-  $('cGo').disabled=true;$('cStat').textContent='Claude is looking at it…';
-  cAbort=new AbortController();
+  addMsg('me',txt,{imgs});
+  chat.push({role:'user',content:(txt||'(no text)')+(imgs.length?' ['+imgs.length+(imgs.length===1?' photo':' photos')+' attached]':'')});
+  $('cText').value='';$('cText').style.height='auto';clearImgs();
+  const wait=addMsg('cl wait','Looking at it…');
+  cBusy=true;$('cGo').disabled=true;cAbort=new AbortController();
   let r;
   try{
-    const opts={signal:cAbort.signal,modelTier:'complex',cache:false};
-    if(cImgs.length)opts.images=cImgs;
-    let raw=await (sample.json?sample.json(PROMPT(txt,day,time,meal),opts):sample(PROMPT(txt,day,time,meal),opts));
-    if(raw&&typeof raw==='object'&&'text' in raw&&!('food' in raw))raw=raw.text;
-    if(typeof raw==='string'){const m=raw.match(/\{[\s\S]*\}/);raw=m?JSON.parse(m[0]):null}
-    r=raw;
+    const turns=[{role:'user',content:chatPrompt()},...chat.slice(-12)];
+    const opts={signal:cAbort.signal,modelTier:'complex',cache:false};if(imgs.length)opts.images=imgs;
+    r=await sample.json(turns,opts);
   }catch(err){
-    cAbort=null;$('cGo').disabled=false;$('cStat').textContent='';
-    if(err&&err.name==='AbortError')return;
-    er.textContent=err&&err.code==='not_granted'?'Claude wasn’t allowed to look at photos from this page.':err&&err.code==='rate_limited'?'Too many requests just now. Try again in a minute.':'The estimate didn’t come back. Try again, or add the food by hand.';
+    wait.remove();cBusy=false;$('cGo').disabled=false;cAbort=null;chat.pop();
+    if(err&&err.code==='cancelled')return;
+    const c=err&&err.code;
+    addMsg('cl',c==='not_granted'||c==='sampling_disabled'?'This page isn’t allowed to ask Claude. You can still add food with the + button.':c==='rate_limited'?'Too many requests just now. Try again in a minute.':c==='image_rejected'?'That photo couldn’t be read. Try another one.':c==='refused'?'I can’t help with that one.':'That didn’t come back. Try sending it again.');
     return;
   }
-  cAbort=null;$('cGo').disabled=false;$('cStat').textContent='';
-  if(!r||typeof r!=='object'){er.textContent='The estimate didn’t come back in a usable form. Try again.';return}
-  const food=String(r.food??'').trim().slice(0,140),basis=String(r.basis??'').trim().slice(0,300);
-  if(!food){er.textContent=basis?'Claude couldn’t tell what this is: '+basis:'Claude couldn’t tell what this is. Add a short description and try again.';return}
-  const mic={};for(const[k,v]of Object.entries(cleanMicros(r.micros)))mic[k]=Math.round(v*100)/100;
-  $('csheet').hidden=true;
-  openSheet(null,{meal});
-  $('fFood').value=food;$('fCal').value=String(Math.round(num(r.calories)));
-  $('fPro').value=String(r1(num(r.protein)));$('fCarb').value=String(r1(num(r.carbs)));$('fFat').value=String(r1(num(r.fat)));
-  $('fNote').value=('Estimated by Claude from '+(cImgs.length?(cImgs.length===1?'a photo':cImgs.length+' photos'):'a description')+(txt?' ("'+txt+'")':'')+'. '+basis).slice(0,400);
-  setMicros(mic);$('fMicroD').open=false;
-  $('fHint').textContent='Claude’s estimate'+(r.unsure===true?', and it isn’t sure about this one':'')+'. Check the numbers, change anything, then Save.';$('fHint').hidden=false;
+  cBusy=false;$('cGo').disabled=false;cAbort=null;wait.remove();
+  if(!r||typeof r!=='object'){addMsg('cl','That came back in a form I couldn’t use. Try again.');chat.pop();return}
+  const dayIds=new Set(entries.filter(e=>e.day===chatDay).map(e=>e.id)),done=[],fails=[];
+  for(const x of Array.isArray(r.add)?r.add.slice(0,12):[]){
+    if(!x||typeof x!=='object')continue;const d=entryData(x,null);if(!d)continue;const id=newId('e');
+    try{await db.collection('entries').doc(id).set(d);localPut(id,d);chatMade.push(id);done.push({id,d,how:'Logged'})}catch(_){fails.push(d.food)}
+  }
+  for(const x of Array.isArray(r.update)?r.update.slice(0,12):[]){
+    if(!x||typeof x.id!=='string'||!dayIds.has(x.id))continue;const base=entries.find(e=>e.id===x.id);if(!base)continue;
+    const d=entryData(x,base);if(!d)continue;
+    try{await db.collection('entries').doc(x.id).set(d);localPut(x.id,d);done.push({id:x.id,d,how:'Changed'})}catch(_){fails.push(d.food)}
+  }
+  for(const id of Array.isArray(r.remove)?r.remove.slice(0,12):[]){
+    if(typeof id!=='string'||!dayIds.has(id)||!chatMade.includes(id))continue;const base=entries.find(e=>e.id===id);
+    try{await db.collection('entries').doc(id).delete();localDel(id);chatMade=chatMade.filter(z=>z!==id);done.push({id,d:base,how:'Removed'})}catch(_){fails.push(base?base.food:'an entry')}
+  }
+  let reply=String(r.reply??'').trim().slice(0,600);const q=String(r.question??'').trim().slice(0,200);
+  if(q&&!reply.includes(q))reply+=(reply?'\n\n':'')+q;
+  if(!reply)reply=done.length?'Logged.':'I didn’t log anything.';
+  chat.push({role:'assistant',content:reply+(done.length?'\n['+done.map(x=>x.how+' '+x.id+': '+(x.d?x.d.food+', '+x.d.calories+' cal':'')).join('; ')+']':'')});
+  const m=addMsg('cl',reply);
+  if(done.length){const l=document.createElement('div');l.className='logged';
+    for(const x of done){const b=document.createElement('button');b.type='button';b.dataset.id=x.id;
+      const t=document.createElement('span');t.textContent=x.how+': '+(x.d?x.d.food:'');const sm=document.createElement('small');
+      sm.textContent=x.how==='Removed'?'':fmt(x.d.calories)+' cal · P'+g(x.d.protein)+' C'+g(x.d.carbs)+' F'+g(x.d.fat);
+      b.append(t,sm);if(x.how==='Removed')b.disabled=true;l.appendChild(b)}
+    m.appendChild(l)}
+  if(fails.length){const f=document.createElement('div');f.className='daytot';f.textContent='Didn’t save: '+fails.join(', ')+'. Try again.';m.appendChild(f)}
+  if(done.length)render();
+  {const t=document.createElement('div');t.className='daytot';t.textContent=dayLine();m.appendChild(t);$('cMsgs').scrollTop=$('cMsgs').scrollHeight}
 }
-$('photoBtn').onclick=openPhoto;$('cCancel').onclick=closePhoto;$('cform').onsubmit=estimate;
+$('cMsgs').onclick=e=>{const b=e.target.closest('.logged button[data-id]');if(!b)return;const en=entries.find(x=>x.id===b.dataset.id);if(en){$('csheet').hidden=true;openSheet(en)}};
+$('photoBtn').onclick=openChat;$('cCancel').onclick=closeChat;$('cform').onsubmit=send;
 claude.use('sample').then(async s=>{
   sample=s;if(!s)return;
-  try{const l=s.limits?await s.limits():null;if(l&&!l.images)$('cFiles').closest('label').hidden=true;else if(l&&typeof l.images==='number')cMax=Math.max(1,Math.min(4,l.images))}catch(_){}
+  try{const l=s.limits?await s.limits():null;if(l&&!l.images)$('cAttL').style.display='none';else if(l&&l.images&&typeof l.images.maxCount==='number')cMax=Math.max(1,Math.min(4,l.images.maxCount))}catch(_){}
   $('photoBtn').hidden=false;
 }).catch(()=>{});
-const onLog=e=>{const l=e.target.closest('[data-log]');if(l){openSheet(null,{batch:l.dataset.log});return true}};
+const onLog=e=>{const l=e.target.closest('[data-log]');if(l){addVia({batch:l.dataset.log});return true}};
 $('prepChips').onclick=onLog;
 $('meals').onclick=e=>{
-  const a=e.target.closest('[data-add]');if(a){openSheet(null,{meal:a.dataset.add});return}
+  const a=e.target.closest('[data-add]');if(a){addVia({meal:a.dataset.add});return}
   const b=e.target.closest('.ent');if(!b)return;
   const en=entries.find(x=>x.id===b.dataset.id);if(en)openSheet(en);
 };
@@ -961,7 +1062,7 @@ $('bIngs').onclick=e=>{if(e.target.closest('[data-rm]')){e.target.closest('.ing'
 $('pform').onsubmit=saveProfile;$('pCancel').onclick=()=>{$('psheet').hidden=true};
 $('pUnits').onchange=pUnitsChanged;$('pGoal').onchange=pGoalChanged;
 $('wform').onsubmit=saveWeight;$('wCancel').onclick=()=>{$('wsheet').hidden=true};$('wDel').onclick=delWeight;
-const closers={csheet:closePhoto,sheet:closeSheet,bsheet:closeBatch,psheet:()=>{$('psheet').hidden=true},wsheet:()=>{$('wsheet').hidden=true}};
+const closers={csheet:closeChat,sheet:closeSheet,bsheet:closeBatch,psheet:()=>{$('psheet').hidden=true},wsheet:()=>{$('wsheet').hidden=true}};
 for(const s in closers)$(s).onclick=e=>{if(e.target.id===s)closers[s]()};
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){for(const s in closers)if(!$(s).hidden){closers[s]();break}return}

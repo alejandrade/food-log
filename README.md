@@ -9,10 +9,10 @@ What it shows:
 
 - **Day:** calories eaten against a daily budget in a ring, protein, carbs and fat
   (with their share of calories), meals grouped as breakfast, lunch, dinner and snacks,
-  a week strip to move between days, micronutrients for the day, and a **Log from a
-  photo** button: take or pick up to 4 photos (plate, label, scale reading), add an
-  optional line like "2 eggs and a slice of cheese", and Claude estimates the entry.
-  The estimate opens in the usual entry form to check and change before it saves.
+  a week strip to move between days, micronutrients for the day, and a **Log with
+  Claude** chat: type what you ate, attach photos of the plate, label or scale, or both.
+  Claude logs it straight away, shows each entry (tap one to edit it) and the day's
+  total and what's left, and may ask one short follow-up you can answer in the same box.
 - **Trends:** 7, 30 or 90 days of calories or a macro, weekly totals against budget,
   micronutrient averages, and a weight chart with a smoothed trend line.
 - **Prep:** meal prep batches split into equal portions that count down as you log them.
@@ -21,8 +21,8 @@ What it shows:
 Nothing personal is in this repository. Each copy starts with an empty database that
 belongs only to the person who publishes it.
 
-**Version 1.1.0.** The same number is in `index.html` as
-`<meta name="food-log-version" content="1.1.0">`, so an installed copy can be compared
+**Version 1.3.0.** The same number is in `index.html` as
+`<meta name="food-log-version" content="1.3.0">`, so an installed copy can be compared
 with this repository. See the changelog at the end.
 
 ## Files
@@ -63,14 +63,18 @@ else's data, and do not share the result with anyone unless they ask.
 7. **Give them the link** and tell them they can now tell you what they eat, send
    photos of food or labels, and you will log it.
 
-### Logging from a photo on the page
+### Logging with Claude on the page
 
-The Day tab's **Log from a photo** button sends the photos (shrunk to at most 1568 px)
-and the optional line to Claude through `sample`, asking for JSON with `food`,
-`calories`, `protein`, `carbs`, `fat`, every `micros` key, a one-sentence `basis`
-and an `unsure` flag. The answer fills the normal entry form, with a note that starts
-"Estimated by Claude from a photo", and nothing is written until the owner presses
-Save. The first use asks the owner's consent for the page to ask Claude.
+The Day tab's **Log with Claude** button opens a chat. Each message (text, up to 4
+photos shrunk to at most 1568 px, or both) goes to Claude through `sample` (top tier,
+no caching) with the day's entries, active meal prep batches, and the owner's last 40
+distinct foods as known foods, so usual items reuse their logged numbers. Claude
+answers with JSON: `reply`, `add` (new entries with every micros key), `update`
+(fields to change on that day's entries), `remove` (only entries made in this chat)
+and an optional one-line `question`. The page validates and writes the entries
+itself, notes them "Logged with Claude", and shows the day's total under the reply.
+The chat is kept only while the page is open. The first use asks the owner's consent
+for the page to ask Claude.
 
 ### Logging food for the owner (ongoing)
 
@@ -219,6 +223,14 @@ yes to that update.
 
 ## Changelog
 
+- **1.3.0 (2026-12-13):** Every add button (the + button, "Add to" under each meal,
+  and logging a meal prep portion) opens the Log with Claude chat. The manual form is
+  still used to edit an entry, and for adding only when Claude can't be reached.
+  The Day view, totals and charts now update the moment the chat or the form saves.
+- **1.2.0 (2026-12-13):** The photo button became a Log with Claude chat: text,
+  photos or both; entries are written straight away, usual foods reuse their numbers,
+  one follow-up question at most, day total and what's left after each reply. Fixes
+  the photo count to the viewer's limit. No data change; same declaration.
 - **1.1.0 (2026-12-13):** Log from a photo button on the Day tab. Claude estimates an
   entry from up to 4 photos and an optional description, and the owner checks it in the
   entry form before saving. Adds `sample` with images to the declaration. No data change.
