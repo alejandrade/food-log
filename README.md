@@ -21,6 +21,10 @@ What it shows:
 Nothing personal is in this repository. Each copy starts with an empty database that
 belongs only to the person who publishes it.
 
+**Version 1.1.0.** The same number is in `index.html` as
+`<meta name="food-log-version" content="1.1.0">`, so an installed copy can be compared
+with this repository. See the changelog at the end.
+
 ## Files
 
 | File | What it is |
@@ -183,6 +187,51 @@ day has that key; otherwise it shows "partial data". Sodium over 2,300 mg is mar
 
 ---
 
+## For Claude: updating an installed copy
+
+Do this when the owner asks you to update their food log. You may also offer, now and
+then, to check whether a newer version is out, but only republish once the owner says
+yes to that update.
+
+1. **Find their copy.** It is the owner's own artifact titled `Food log` (or the one
+   they name). Read its page and find the `food-log-version` meta tag. A page without
+   one is older than 1.1.0.
+2. **Compare.** Fetch this repository's `README.md`, `index.html` and
+   `capabilities.json` from the default branch. If the version here is the same as
+   theirs, tell them they are up to date and stop. Otherwise tell them what changed,
+   from the changelog below, and ask whether to update.
+3. **Declare first if needed.** Call `read_declaration` on their artifact. If
+   `capabilities.json` adds a capability or changes a rule, call `declare_capabilities`
+   with the whole object from `capabilities.json` before publishing. Keep the db rules
+   private to the owner. If a capability was removed, publish first, then declare.
+4. **Republish on the same artifact.** Publish the new `index.html` with that
+   artifact's slug and its current version as `base_version`, so the owner's link and
+   data stay the same. Never create a new artifact for an update.
+5. **Leave their data alone.** Never delete, overwrite or migrate the owner's
+   `entries`, `batches`, `profile` or `weights`. Every version reads older rows as they
+   are: new fields are optional, and a missing field means unknown. If a release ever
+   needs a data change, the changelog will say so and you ask the owner first.
+6. **Check and report.** `db_list` the collections to confirm the counts are the same
+   as before, open the page if you can, and tell the owner the new version number and
+   what they will notice.
+
+---
+
+## Changelog
+
+- **1.1.0 (2026-12-13):** Log from a photo button on the Day tab. Claude estimates an
+  entry from up to 4 photos and an optional description, and the owner checks it in the
+  entry form before saving. Adds `sample` with images to the declaration. No data change.
+- **1.0.0 (2026-12-13):** First release: Day view with budget ring, macros and meals,
+  Trends, meal prep batches, profile and budget, weigh-ins, 17 micronutrients against
+  NIH targets, and daily supplements on the profile.
+
+---
+
 ## One line to paste into Claude
 
 > Build me my own copy of the food log from https://github.com/alejandrade/food-log, following its README, with an empty database that only I can see.
+
+To update a copy you already have:
+
+> Update my food log from https://github.com/alejandrade/food-log, following its README, without touching my data.
