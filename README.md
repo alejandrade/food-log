@@ -9,7 +9,10 @@ What it shows:
 
 - **Day:** calories eaten against a daily budget in a ring, protein, carbs and fat
   (with their share of calories), meals grouped as breakfast, lunch, dinner and snacks,
-  a week strip to move between days, and micronutrients for the day.
+  a week strip to move between days, micronutrients for the day, and a **Log from a
+  photo** button: take or pick up to 4 photos (plate, label, scale reading), add an
+  optional line like "2 eggs and a slice of cheese", and Claude estimates the entry.
+  The estimate opens in the usual entry form to check and change before it saves.
 - **Trends:** 7, 30 or 90 days of calories or a macro, weekly totals against budget,
   micronutrient averages, and a weight chart with a smoothed trend line.
 - **Prep:** meal prep batches split into equal portions that count down as you log them.
@@ -23,7 +26,7 @@ belongs only to the person who publishes it.
 | File | What it is |
 |---|---|
 | `index.html` | The whole page: HTML, CSS and JavaScript in one file. |
-| `capabilities.json` | The artifact declaration the page needs: a `db` capability whose only rule makes all data readable and writable by the owner (admin) alone. |
+| `capabilities.json` | The artifact declaration the page needs: a `db` capability whose only rule makes all data readable and writable by the owner (admin) alone, and `sample` with images, which lets the page ask Claude to estimate food from photos. |
 | `README.md` | This file, written so a Claude can set up a copy. |
 
 ---
@@ -43,8 +46,10 @@ else's data, and do not share the result with anyone unless they ask.
 4. **Declare the database.** Call `read_declaration` on the new artifact for its
    version, then `declare_capabilities` with `base_version` set to that version and
    `capabilities` set to the `capabilities` object from `capabilities.json`:
-   `{"db":{"rules":[{"path":"","read":"admin","write":"admin"}]}}`.
-   Keep these rules: they make every record private to the owner.
+   `{"db":{"rules":[{"path":"","read":"admin","write":"admin"}]},"sample":{"images":true}}`.
+   Keep the db rules: they make every record private to the owner. `sample` powers the
+   photo button; without it the button stays hidden and the rest still works.
+   Republish `index.html` once after declaring, so the page picks up the declaration.
 5. **Check it is empty.** `db_list` on `entries`, `batches`, `weights` and `profile`
    should return nothing. Do not add sample rows. If you test a write, delete it.
 6. **Set up the profile with the owner.** Ask them for sex (used only by the formula),
@@ -53,6 +58,15 @@ else's data, and do not share the result with anyone unless they ask.
    or let them fill the Profile and Log weight forms on the Me tab.
 7. **Give them the link** and tell them they can now tell you what they eat, send
    photos of food or labels, and you will log it.
+
+### Logging from a photo on the page
+
+The Day tab's **Log from a photo** button sends the photos (shrunk to at most 1568 px)
+and the optional line to Claude through `sample`, asking for JSON with `food`,
+`calories`, `protein`, `carbs`, `fat`, every `micros` key, a one-sentence `basis`
+and an `unsure` flag. The answer fills the normal entry form, with a note that starts
+"Estimated by Claude from a photo", and nothing is written until the owner presses
+Save. The first use asks the owner's consent for the page to ask Claude.
 
 ### Logging food for the owner (ongoing)
 

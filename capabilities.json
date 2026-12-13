@@ -5,6 +5,7 @@
       "rules": [
         { "path": "", "read": "admin", "write": "admin" }
       ]
-    }
+    },
+    "sample": { "images": true }
   }
 }
